@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Recommendation App</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e2e8f0; 
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-6">
+
+    <div class="bg-white shadow-2xl rounded-3xl p-10 max-w-3xl w-full">
+        <h1 class="text-4xl font-extrabold text-center text-gray-900 mb-4">Find Your Next Read 📚</h1>
+        <p class="text-center text-gray-600 mb-8 max-w-lg mx-auto leading-relaxed">
+            Stuck in a reading slump or just looking for your next great read?  Simply tell me a book you love, or use the filters below, and I'll find a perfect match just for you. And don't worry about simple typos in authors' or books' names. I can handle it.
+        </p>
+        
+        <form id="recommendationForm" class="space-y-8">
+            <div>
+                <label for="bookTitle" class="block text-lg font-semibold text-gray-800 mb-2">Book Title (Optional)</label>
+                <input type="text" id="bookTitle" placeholder="e.g., The Water Walls" class="mt-1 block w-full rounded-xl border-2 border-gray-300 shadow-sm p-4 focus:border-indigo-500 focus:ring-indigo-500 transition duration-300 ease-in-out">
+            </div>
+
+            <div>
+                <label for="genres" class="block text-lg font-semibold text-gray-800 mb-2">Genres (Optional, comma-separated)</label>
+                <input type="text" id="genres" placeholder="e.g., Fantasy, Adventure" class="mt-1 block w-full rounded-xl border-2 border-gray-300 shadow-sm p-4 focus:border-indigo-500 focus:ring-indigo-500 transition duration-300 ease-in-out">
+            </div>
+
+            <div>
+                <label for="excludedAuthors" class="block text-lg font-semibold text-gray-800 mb-2">Excluded Authors (Optional, comma-separated)</label>
+                <input type="text" id="excludedAuthors" placeholder="e.g., J.K. Rowling, Stephen King" class="mt-1 block w-full rounded-xl border-2 border-gray-300 shadow-sm p-4 focus:border-indigo-500 focus:ring-indigo-500 transition duration-300 ease-in-out">
+            </div>
+
+            <div class="flex space-x-6">
+                <div class="flex-1">
+                    <label for="minRating" class="block text-lg font-semibold text-gray-800 mb-2">Min. Rating (Optional)</label>
+                    <input type="number" id="minRating" step="0.1" min="0" max="5" placeholder="e.g., 2.0" class="mt-1 block w-full rounded-xl border-2 border-gray-300 shadow-sm p-4 focus:border-indigo-500 focus:ring-indigo-500 transition duration-300 ease-in-out">
+                </div>
+                <div class="flex-1">
+                    <label for="maxRating" class="block text-lg font-semibold text-gray-800 mb-2">Max. Rating (Optional)</label>
+                    <input type="number" id="maxRating" step="0.1" min="0" max="5" placeholder="e.g., 4.0" class="mt-1 block w-full rounded-xl border-2 border-gray-300 shadow-sm p-4 focus:border-indigo-500 focus:ring-indigo-500 transition duration-300 ease-in-out">
+                </div>
+            </div>
+
+            <button type="submit" id="submitBtn" class="w-full py-4 px-6 border border-transparent rounded-xl shadow-lg text-lg font-bold text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-300 ease-in-out transform hover:-translate-y-1">
+                Get Recommendations
+            </button>
+        </form>
+
+        <div id="loadingIndicator" class="hidden text-center text-indigo-600 mt-8 text-lg animate-pulse">
+            Loading...
+        </div>
+
+        <div id="recommendations" class="mt-10 space-y-6">
+             </div>
+
+    </div>
+
+<script>
+    document.getElementById('recommendationForm').addEventListener('submit', function(event) {
+        event.preventDefault(); 
+
+        document.getElementById('loadingIndicator').classList.remove('hidden');
+        document.getElementById('recommendations').innerHTML = '';
+
+        const bookTitle = document.getElementById('bookTitle').value;
+        const genresInput = document.getElementById('genres').value;
+        const excludedAuthorsInput = document.getElementById('excludedAuthors').value;
+        const minRating = document.getElementById('minRating').value;
+        const maxRating = document.getElementById('maxRating').value;
+        
+        const genres = genresInput ? genresInput.split(',').map(g => g.trim()) : null;
+        const excludedAuthors = excludedAuthorsInput ? excludedAuthorsInput.split(',').map(a => a.trim()) : null;
+        const ratingRange = (minRating || maxRating) ? [parseFloat(minRating), parseFloat(maxRating)] : null;
+
+        const payload = {
+            title: bookTitle || null,
+            genres: genres,
+            excluded_authors: excludedAuthors,
+            rating_range: ratingRange
+        };
+
+        fetch('/recommendations', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            document.getElementById('loadingIndicator').classList.add('hidden');
+            
+            displayRecommendations(data.recommendations);
+        })
+        .catch(error => {
+            console.error('Error fetching recommendations:', error);
+            document.getElementById('loadingIndicator').classList.add('hidden');
+            document.getElementById('recommendations').innerHTML = '<p class="text-red-500 text-center text-lg font-semibold">An error occurred. Please try again.</p>';
+        });
+    });
+
+    function displayRecommendations(recs) {
+        const container = document.getElementById('recommendations');
+        if (recs && recs.length > 0) {
+            recs.forEach(book => {
+                const card = document.createElement('div');
+                card.className = "bg-gray-50 p-6 rounded-2xl shadow-md border border-gray-200 transition duration-300 hover:shadow-lg hover:border-indigo-400";
+                card.innerHTML = `
+                    <h3 class="text-xl font-bold text-gray-900">${book.Book}</h3>
+                    <p class="text-gray-600 mt-1">by <span class="font-medium text-gray-700">${book.Author}</span></p>
+                    <div class="flex items-center mt-3">
+                        <span class="text-yellow-400 text-xl">⭐</span>
+                        <p class="text-sm text-gray-500 ml-1">Avg. Rating: <span class="font-bold text-gray-700">${book.Avg_Rating}</span></p>
+                    </div>
+                    <a href="${book.URL}" target="_blank" class="text-indigo-600 hover:text-indigo-800 hover:underline text-sm mt-4 inline-block font-semibold">Read more</a>
+                `;
+                container.appendChild(card);
+            });
+        } else {
+            container.innerHTML = '<p class="text-center text-gray-500 text-lg font-medium">No recommendations found based on your criteria. Try adjusting your filters!</p>';
+        }
+    }
+</script>
+</body>
+</html>
